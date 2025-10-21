@@ -1,0 +1,277 @@
+﻿@page "/productos"
+@rendermode InteractiveServer
+
+<h3>Productos</h3>
+
+<div style="padding: 10px; border: 1px solid #ccc; border-radius: 5px; max-width: 500px;">
+
+    <div>
+        <label>Inventario</label>
+        <input type="number" @bind="inventarioInput" style="width: 100%;" />
+        <span style="color: red; font-size: 0.9em;">@errorInventario</span>
+    </div>
+    <br />
+
+    <div>
+        <label>Nombre</label>
+        <input type="text" @bind="nombreInput" style="width: 100%;" />
+        <span style="color: red; font-size: 0.9em;">@errorNombre</span>
+    </div>
+    <br />
+
+    <div>
+        <label>Departamento</label>
+        <div>
+            @foreach (var depto in departamentos)
+            {
+                <label style="margin-right: 15px;">
+                    <input type="radio" name="depto"
+                           checked="@(departamentoInput == depto)"
+                           @onchange="@(() => departamentoInput = depto)" />
+                    @depto
+                </label>
+            }
+        </div>
+        <span style="color: red; font-size: 0.9em;">@errorDepartamento</span>
+    </div>
+    <br />
+
+    <span style="color: red; font-weight: bold;">@errorGeneral</span>
+    <br />
+
+    <div>
+        @if (productoAEditar == null)
+        {
+            <button @onclick="GuardarProducto" style="background-color: #007bff; color: white; border: none; padding: 8px 12px;">Guardar</button>
+        }
+        else
+        {
+            <button @onclick="ActualizarProducto" style="background-color: #28a745; color: white; border: none; padding: 8px 12px;">Actualizar</button>
+            <button @onclick="CancelarEdicion" style="background-color: #6c757d; color: white; border: none; padding: 8px 12px; margin-left: 10px;">Cancelar</button>
+        }
+
+        <button @onclick="ToggleExistencias" style="background-color: #17a2b8; color: white; border: none; padding: 8px 12px; margin-left: 20px;">
+            @(mostrandoExistencias ? "Ver Lista" : "Existencias")
+        </button>
+    </div>
+
+</div>
+
+<hr />
+
+@if (mostrandoExistencias)
+{
+    <h4>Concentrado de Existencias</h4>
+    <table class="table" style="max-width: 400px;">
+        <thead>
+            <tr>
+                <th>Departamento</th>
+                <th>Total de Productos</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Frutas</td>
+                <td>@TotalFrutas</td>
+            </tr>
+            <tr>
+                <td>Verduras</td>
+                <td>@TotalVerduras</td>
+            </tr>
+            <tr>
+                <td>Lácteos</td>
+                <td>@TotalLacteos</td>
+            </tr>
+        </tbody>
+    </table>
+}
+else
+{
+    <h4>Listado de productos</h4>
+
+    @if (listaProductos.Count > 0)
+    {
+        <table class="table table-striped" style="width: 80%;">
+            <thead>
+                <tr>
+                    <th>Inventario</th>
+                    <th>Nombre</th>
+                    <th>Departamento</th>
+                    <th>Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var prod in listaProductos)
+                {
+                    <tr>
+                        <td>@prod.Inventario</td>
+                        <td>@prod.Nombre</td>
+                        <td>@prod.Departamento</td>
+                        <td style="text-align: center;">
+                            <button class="btn btn-sm btn-warning" @onclick="@(() => CargarParaEditar(prod))">✏️</button>
+                            <button class="btn btn-sm btn-danger" @onclick="@(() => EliminarProducto(prod))" style="margin-left: 5px;">🗑️</button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+    else
+    {
+        <p>No hay productos registrados.</p>
+    }
+}
+
+
+@code {
+    public class Producto
+    {
+        public int Inventario { get; set; }
+        public required string Nombre { get; set; }
+        public required string Departamento { get; set; }
+    }
+
+    private List<Producto> listaProductos = new List<Producto>();
+    private string[] departamentos = { "Frutas", "Verduras", "Lácteos" };
+
+    private int inventarioInput;
+    private string nombreInput = "";
+    private string departamentoInput = "";
+
+    private string errorInventario = "";
+    private string errorNombre = "";
+    private string errorDepartamento = "";
+    private string errorGeneral = "";
+
+    private bool mostrandoExistencias = false;
+    private Producto? productoAEditar = null;
+
+    // --- CÓDIGO CORREGIDO ---
+    // Se cambia Sum() por Count() para contar el número de productos por departamento.
+    private int TotalFrutas => listaProductos.Count(p => p.Departamento == "Frutas");
+    private int TotalVerduras => listaProductos.Count(p => p.Departamento == "Verduras");
+    private int TotalLacteos => listaProductos.Count(p => p.Departamento == "Lácteos");
+
+    private bool ValidarFormulario(bool esNuevo)
+    {
+        errorInventario = "";
+        errorNombre = "";
+        errorDepartamento = "";
+        errorGeneral = "";
+        bool esValido = true;
+
+        if (inventarioInput <= 0)
+        {
+            errorInventario = "Debe ser entero positivo mayor a 0";
+            esValido = false;
+        }
+
+        if (string.IsNullOrWhiteSpace(nombreInput))
+        {
+            errorNombre = "El nombre no debe ser vacio";
+            esValido = false;
+        }
+        else if (nombreInput.Length > 200)
+        {
+            errorNombre = "El nombre no debe exceder 200 caracteres";
+            esValido = false;
+        }
+
+        if (string.IsNullOrWhiteSpace(departamentoInput))
+        {
+            errorDepartamento = "Debe seleccionar departamento";
+            esValido = false;
+        }
+
+        if (esNuevo)
+        {
+            if (listaProductos.Any(p => p.Inventario == inventarioInput))
+            {
+                errorGeneral = "El número de inventario ya existe. No se permiten repetidos.";
+                esValido = false;
+            }
+        }
+        else
+        {
+            if (listaProductos.Any(p => p.Inventario == inventarioInput && p != productoAEditar))
+            {
+                errorGeneral = "Ese número de inventario ya pertenece a otro producto.";
+                esValido = false;
+            }
+        }
+
+        return esValido;
+    }
+
+    private void GuardarProducto()
+    {
+        if (ValidarFormulario(esNuevo: true))
+        {
+            var nuevoProducto = new Producto
+            {
+                Inventario = inventarioInput,
+                Nombre = nombreInput,
+                Departamento = departamentoInput
+            };
+
+            listaProductos.Add(nuevoProducto);
+            LimpiarFormulario();
+        }
+    }
+
+    private void ActualizarProducto()
+    {
+        if (ValidarFormulario(esNuevo: false) && productoAEditar != null)
+        {
+            productoAEditar.Inventario = inventarioInput;
+            productoAEditar.Nombre = nombreInput;
+            productoAEditar.Departamento = departamentoInput;
+            LimpiarFormulario();
+        }
+    }
+
+    private void LimpiarFormulario()
+    {
+        inventarioInput = 0;
+        nombreInput = "";
+        departamentoInput = "";
+        productoAEditar = null;
+        errorInventario = "";
+        errorNombre = "";
+        errorDepartamento = "";
+        errorGeneral = "";
+    }
+
+    private void CancelarEdicion()
+    {
+        LimpiarFormulario();
+    }
+
+    private void CargarParaEditar(Producto prod)
+    {
+        productoAEditar = prod;
+        inventarioInput = prod.Inventario;
+        nombreInput = prod.Nombre;
+        departamentoInput = prod.Departamento;
+        mostrandoExistencias = false;
+        errorGeneral = "";
+    }
+
+    private void EliminarProducto(Producto prod)
+    {
+        if (productoAEditar == prod)
+        {
+            CancelarEdicion();
+        }
+        listaProductos.Remove(prod);
+    }
+
+    private void ToggleExistencias()
+    {
+        mostrandoExistencias = !mostrandoExistencias;
+        if (mostrandoExistencias)
+        {
+            CancelarEdicion();
+        }
+    }
+}
